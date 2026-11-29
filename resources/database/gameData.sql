@@ -2467,9 +2467,9 @@ insert into AchievementStepMiningScoreRequirement (achievementId, step, miningAr
                                            values (13,            12,   1901,         900.0),
                                                   (13,            12,   1902,         900.0);
 insert into AchievementStepMiningTotalRequirement (achievementId, step, oreId, amount)
-                                           values (13,            12,   10,    80000);
+                                           values (13,            12,   10,    60000);
 insert into AchievementStepDepotTotalRequirement (achievementId, step, oreId, amount)
-                                           values (13,            12,   10,    50000);
+                                           values (13,            12,   10,    40000);
 
 -- Achievements - Etaxy Mastery
 insert into Achievement (id, title,             description)
@@ -2553,9 +2553,9 @@ insert into AchievementStepMiningScoreRequirement (achievementId, step, miningAr
                                            values (14,            9,    2001,         600.0),
                                                   (14,            9,    2002,         600.0);
 insert into AchievementStepMiningTotalRequirement (achievementId, step, oreId, amount)
-                                           values (14,            9,    11,    30000);
+                                           values (14,            9,    11,    26000);
 insert into AchievementStepDepotTotalRequirement (achievementId, step, oreId, amount)
-                                           values (14,            9,    11,    25000);
+                                           values (14,            9,    11,    22000);
                                            
 insert into AchievementStep (achievementId, step, achievementPoints, miningQueueReward)
                      values (14,            10,   10,                1);
@@ -2563,9 +2563,9 @@ insert into AchievementStepMiningScoreRequirement (achievementId, step, miningAr
                                            values (14,            10,   2001,         700.0),
                                                   (14,            10,   2002,         700.0);
 insert into AchievementStepMiningTotalRequirement (achievementId, step, oreId, amount)
-                                           values (14,            10,   11,    40000);
-insert into AchievementStepDepotTotalRequirement (achievementId, step, oreId, amount)
                                            values (14,            10,   11,    30000);
+insert into AchievementStepDepotTotalRequirement (achievementId, step, oreId, amount)
+                                           values (14,            10,   11,    25000);
                                            
 insert into AchievementStep (achievementId, step, achievementPoints, oreId, maxOreReward, maxDepotReward)
                      values (14,            11,   10,                11,    6000,         1000);
@@ -2573,9 +2573,9 @@ insert into AchievementStepMiningScoreRequirement (achievementId, step, miningAr
                                            values (14,            11,   2001,         800.0),
                                                   (14,            11,   2002,         800.0);
 insert into AchievementStepMiningTotalRequirement (achievementId, step, oreId, amount)
-                                           values (14,            11,   11,    50000);
+                                           values (14,            11,   11,    35000);
 insert into AchievementStepDepotTotalRequirement (achievementId, step, oreId, amount)
-                                           values (14,            11,   11,    40000);
+                                           values (14,            11,   11,    30000);
                                            
 insert into AchievementStep (achievementId, step, achievementPoints, oreId, maxOreReward)
                      values (14,            12,   25,                11,    9999);
@@ -2583,9 +2583,9 @@ insert into AchievementStepMiningScoreRequirement (achievementId, step, miningAr
                                            values (14,            12,   2001,         900.0),
                                                   (14,            12,   2002,         900.0);
 insert into AchievementStepMiningTotalRequirement (achievementId, step, oreId, amount)
-                                           values (14,            12,   11,    80000);
+                                           values (14,            12,   11,    40000);
 insert into AchievementStepDepotTotalRequirement (achievementId, step, oreId, amount)
-                                           values (14,            12,   11,    60000);
+                                           values (14,            12,   11,    35000);
 
 -- Calculate the tier levels
 update RobotPart
