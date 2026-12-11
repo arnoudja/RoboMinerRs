@@ -275,7 +275,13 @@ mod tests {
     use super::*;
     use crate::catalog::PartCatalog;
     use crate::test_fixtures::sample_part;
+    use rand::SeedableRng;
+    use rand::rngs::StdRng;
     use robominer_program::compile_executable_source;
+
+    fn seeded_rng() -> StdRng {
+        StdRng::seed_from_u64(0x5EED)
+    }
 
     #[test]
     fn initial_population_prefers_seeded_programs() {
@@ -284,7 +290,7 @@ mod tests {
             .collect();
         let catalog = PartCatalog::from_parts(parts, 9);
         let seeded = compile_executable_source("mine(); dump();").expect("compile");
-        let mut rng = rand::rng();
+        let mut rng = seeded_rng();
         let population = initial_population(&catalog, 4, &[seeded.clone()], &mut rng);
         assert_eq!(population.len(), 4);
         assert_eq!(population[0].program.actions(), seeded.actions());
@@ -302,7 +308,7 @@ mod tests {
             .collect();
         let catalog = PartCatalog::from_parts(parts, 9);
         let program = compile_executable_source("mine();").expect("compile");
-        let mut rng = rand::rng();
+        let mut rng = seeded_rng();
         let left = Genome::with_program(&catalog, program.clone(), &mut rng);
         let right = Genome::with_program(&catalog, program.clone(), &mut rng);
         let (child_a, child_b) = left.crossover_parts(&right, &mut rng);
@@ -354,7 +360,7 @@ mod tests {
             crossover_rate: 1.0,
             tournament_size: 2,
         };
-        let mut rng = rand::rng();
+        let mut rng = seeded_rng();
         let ranked = run_ga(
             &config,
             &fitness_ctx,
@@ -407,7 +413,7 @@ mod tests {
             crossover_rate: 1.0,
             tournament_size: 2,
         };
-        let mut rng = rand::rng();
+        let mut rng = seeded_rng();
         let ranked = run_ga(
             &config,
             &fitness_ctx,
@@ -468,7 +474,7 @@ mod tests {
             crossover_rate: 0.5,
             tournament_size: 2,
         };
-        let mut rng = rand::rng();
+        let mut rng = seeded_rng();
         let ranked = run_ga(&config, &fitness_ctx, &[program], false, None, &mut rng);
         assert!(!ranked.is_empty());
         assert!(ranked[0].fitness.fitness.is_finite());

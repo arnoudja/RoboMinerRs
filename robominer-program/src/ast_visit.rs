@@ -165,4 +165,109 @@ mod tests {
             "function body statements must be visited"
         );
     }
+
+    #[test]
+    fn statement_index_reaches_nested_sequence_if_else_and_while() {
+        use super::{set_program_statement_at, take_program_statement_at};
+        use crate::types::{ExecutableAction, ExecutableStatementKind};
+
+        let source = "\
+{ { mine(); } }
+if (true) { { dump(); } } else { rotate(90); }
+while (false) { { move(1); } }
+while (mine());
+move(2);
+fn int buried() { dumpA(); }
+";
+        let program = compile_executable_source(source).expect("nested program compiles");
+        let count = count_program_statements(&program);
+        assert!(
+            count > 6,
+            "expected nested statements to be indexed, got {count}"
+        );
+
+        let mut seen_mine = false;
+        let mut seen_dump = false;
+        let mut seen_rotate = false;
+        let mut seen_move = false;
+        let mut seen_after_empty_while = false;
+        let mut seen_dump_a = false;
+        for index in 0..count {
+            let mut cursor = program.clone();
+            let statement = take_program_statement_at(&mut cursor, index)
+                .unwrap_or_else(|| panic!("index {index} of {count} should exist"));
+            match &statement.kind {
+                ExecutableStatementKind::Action(ExecutableAction::Mine) => seen_mine = true,
+                ExecutableStatementKind::Action(ExecutableAction::Dump(0)) => seen_dump = true,
+                ExecutableStatementKind::Action(ExecutableAction::Dump(1)) => seen_dump_a = true,
+                ExecutableStatementKind::Action(ExecutableAction::Rotate(angle)) => {
+                    assert!((*angle - 90.0).abs() < f64::EPSILON);
+                    seen_rotate = true;
+                }
+                ExecutableStatementKind::Action(ExecutableAction::Move(distance)) => {
+                    if (*distance - 1.0).abs() < f64::EPSILON {
+                        seen_move = true;
+                    } else if (*distance - 2.0).abs() < f64::EPSILON {
+                        seen_after_empty_while = true;
+                    }
+                }
+                _ => {}
+            }
+        }
+        assert!(seen_mine, "nested sequence mine was not indexed");
+        assert!(seen_dump, "if-body dump was not indexed");
+        assert!(seen_rotate, "else rotate was not indexed");
+        assert!(seen_move, "while-body move was not indexed");
+        assert!(
+            seen_after_empty_while,
+            "statement after an empty while was not indexed"
+        );
+        assert!(seen_dump_a, "function-body dumpA was not indexed");
+
+        let mut replaced = program.clone();
+        let rotate = {
+            let mut rotate_program = compile_executable_source("rotate(45);").expect("rotate");
+            take_program_statement_at(&mut rotate_program, 0).expect("rotate statement")
+        };
+        let mine_index = (0..count)
+            .find(|&index| {
+                let mut cursor = program.clone();
+                matches!(
+                    take_program_statement_at(&mut cursor, index).map(|statement| statement.kind),
+                    Some(ExecutableStatementKind::Action(ExecutableAction::Mine))
+                )
+            })
+            .expect("mine index");
+        set_program_statement_at(&mut replaced, mine_index, rotate).expect("replace mine");
+        let mut after = replaced.clone();
+        let now = take_program_statement_at(&mut after, mine_index).expect("replaced slot");
+        assert!(
+            matches!(
+                &now.kind,
+                ExecutableStatementKind::Action(ExecutableAction::Rotate(angle))
+                    if (*angle - 45.0).abs() < f64::EPSILON
+            ),
+            "replacing a nested statement should change only that index"
+        );
+    }
+
+    #[test]
+    fn empty_while_body_is_not_a_selectable_statement() {
+        use super::take_program_statement_at;
+        use crate::types::{ExecutableAction, ExecutableStatementKind};
+
+        let mut program =
+            compile_executable_source("while (mine()); mine();").expect("empty while compiles");
+        let count = count_program_statements(&program);
+        assert_eq!(count, 2, "empty while body must not add a statement");
+        let second = take_program_statement_at(&mut program, 1).expect("following mine");
+        assert!(
+            matches!(
+                second.kind,
+                ExecutableStatementKind::Action(ExecutableAction::Mine)
+            ),
+            "the statement after an empty while is the next index"
+        );
+        assert!(take_program_statement_at(&mut program, 2).is_none());
+    }
 }
