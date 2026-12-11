@@ -124,6 +124,9 @@ sudo apt install ./target/debian/robominer_*.deb
 ```
 
 On a Pi, copy the `aarch64` `.deb` from the build output and install the same way.
+`./deploy_to_pi.sh` builds that package and installs the newest
+`robominer_*_arm64.deb` over SSH. Install `ansible` or `ansible-core` on the
+build machine. The SSH alias stays `robopi`.
 If `/etc/robominer/robominer.env` already exists, the package `postinst` runs
 `migrate apply`, applies `gameData.sql`, and starts the systemd units.
 

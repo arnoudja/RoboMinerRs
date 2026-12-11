@@ -1,0 +1,33 @@
+---
+# Copy one arm64 .deb (extra-var deb_path) onto robopi and install it.
+# The package postinst migrates and starts units only when
+# /etc/robominer/robominer.env already exists. This play does not create
+# that file, MySQL, or a first-time host.
+- name: Install the RoboMiner arm64 package on the Pi
+  hosts: robopi
+  gather_facts: false
+  tasks:
+    - name: Require the local deb path
+      ansible.builtin.assert:
+        that:
+          - deb_path is defined and deb_path | length > 0
+        fail_msg: >-
+          Pass the built package with
+          -e deb_path=/absolute/path/to/robominer_*_arm64.deb
+
+    - name: Ensure the deploy directory exists
+      ansible.builtin.file:
+        path: /home/arnoud/deploy
+        state: directory
+        mode: "0755"
+
+    - name: Copy the package to the Pi
+      ansible.builtin.copy:
+        src: "{{ deb_path }}"
+        dest: "/home/arnoud/deploy/{{ deb_path | basename }}"
+        mode: "0644"
+
+    - name: Install the copied package
+      ansible.builtin.apt:
+        deb: "/home/arnoud/deploy/{{ deb_path | basename }}"
+      become: true
