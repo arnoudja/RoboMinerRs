@@ -423,4 +423,194 @@ mod tests {
         compile_executable_source(&unparse_program(&a)).expect("child a");
         compile_executable_source(&unparse_program(&b)).expect("child b");
     }
+
+    /// Returns scripted `gen_range` / `gen_f64` values so each mutation operator is forced.
+    struct SeqRng {
+        ranges: Vec<usize>,
+        floats: Vec<f64>,
+        range_i: usize,
+        float_i: usize,
+    }
+
+    impl RngLike for SeqRng {
+        fn gen_range(&mut self, low: usize, high: usize) -> usize {
+            let raw = self.ranges.get(self.range_i).copied().unwrap_or(0);
+            self.range_i += 1;
+            if high <= low {
+                return low;
+            }
+            low + raw % (high - low)
+        }
+
+        fn gen_f64(&mut self) -> f64 {
+            let value = self.floats.get(self.float_i).copied().unwrap_or(1.0);
+            self.float_i += 1;
+            value
+        }
+    }
+
+    fn seq_rng(ranges: &[usize], floats: &[f64]) -> SeqRng {
+        SeqRng {
+            ranges: ranges.to_vec(),
+            floats: floats.to_vec(),
+            range_i: 0,
+            float_i: 0,
+        }
+    }
+
+    fn empty_program() -> ExecutableProgram {
+        ExecutableProgram {
+            statements: Vec::new(),
+            actions: Vec::new(),
+            requires_runtime: false,
+            functions: std::collections::BTreeMap::new(),
+        }
+    }
+
+    /// One numeric site of every shape the jitter walker understands, plus a function body.
+    const NUMBER_SHAPES: &str = "\
+fn bool gate(bool ready, int n, double scale) { return ready && n > 0; }
+fn int helper(int n) { if (n > 0) { return abs(n); } else { return min(n, 1); } }
+fn double wave(double x) { return sin(x) + cos(1) + tan(2) + sqrt(9) + max(1.5, x); }
+bool ready = true;
+int value = 4;
+value = -value;
+if (ore(1) > 0 && area.sizeX > 0 && robot.oreStored < robot.oreCap) {
+  while (scan(3)) { move(value); rotate(value); dump(value); }
+} else {
+  scan();
+}
+move(helper(5));
+";
+
+    #[test]
+    fn mutate_and_crossover_reject_programs_with_no_statements() {
+        let program = compile_executable_source("mine();").expect("compile");
+        let empty = empty_program();
+        let mut rng = seq_rng(&[0, 0], &[1.0]);
+        let mutated = mutate_program(&empty, &mut rng);
+        assert!(
+            mutated.statements().is_empty(),
+            "a program with no statements is returned unchanged"
+        );
+        assert!(crossover_programs(&empty, &program, &mut rng).is_none());
+        assert!(crossover_programs(&program, &empty, &mut rng).is_none());
+    }
+
+    #[test]
+    fn number_jitter_changes_one_literal_and_keeps_the_program_compilable() {
+        let program = compile_executable_source(NUMBER_SHAPES).expect("shapes compile");
+        let original = unparse_program(&program);
+        assert!(
+            original.contains("fn bool gate"),
+            "bool functions must unparse with their return type: {original}"
+        );
+        assert!(original.contains("robot.oreCap"), "{original}");
+        assert!(original.contains("area.sizeX"), "{original}");
+
+        let mut changed = std::collections::BTreeSet::new();
+        for target in 0..48 {
+            let mut rng = seq_rng(&[0, target], &[1.0]);
+            let mutated = mutate_program(&program, &mut rng);
+            let text = unparse_program(&mutated);
+            compile_executable_source(&text).unwrap_or_else(|error| {
+                panic!("jitter target {target} failed to compile: {error}\n{text}")
+            });
+            if text != original {
+                changed.insert(text);
+            }
+        }
+        assert!(
+            changed.len() > 1,
+            "jitter should be able to change more than one numeric site"
+        );
+        assert!(
+            changed
+                .iter()
+                .any(|text| text.contains("move(") && text != &original),
+            "a jittered program should still contain a move"
+        );
+    }
+
+    #[test]
+    fn number_jitter_keeps_the_literal_when_the_draw_is_not_finite() {
+        let program = compile_executable_source("move(2);").expect("compile");
+        let mut rng = seq_rng(&[0, 0], &[f64::NAN]);
+        let mutated = mutate_program(&program, &mut rng);
+        assert_eq!(unparse_program(&mutated), unparse_program(&program));
+    }
+
+    #[test]
+    fn number_jitter_leaves_a_numberless_program_unchanged() {
+        let program = compile_executable_source("mine(); dump();").expect("compile");
+        let mut rng = seq_rng(&[0], &[1.0]);
+        let mutated = mutate_program(&program, &mut rng);
+        assert_eq!(unparse_program(&mutated), unparse_program(&program));
+    }
+
+    #[test]
+    fn replace_wrap_and_append_mutations_are_visible_in_source() {
+        let program = compile_executable_source("move(2); mine();").expect("compile");
+        let original_count = count_program_statements(&program);
+
+        let mut replace = seq_rng(&[1, 0, 0], &[]);
+        let replaced = mutate_program(&program, &mut replace);
+        let replaced_source = unparse_program(&replaced);
+        assert!(
+            replaced_source.starts_with("mine();"),
+            "replacing the first statement should insert mine(): {replaced_source}"
+        );
+        compile_executable_source(&replaced_source).expect("replaced compiles");
+
+        let mut wrap = seq_rng(&[2, 0], &[]);
+        let wrapped = mutate_program(&program, &mut wrap);
+        let wrapped_source = unparse_program(&wrapped);
+        assert!(
+            wrapped_source.contains("while (mine())"),
+            "wrap mutation should put the statement in while (mine()): {wrapped_source}"
+        );
+        compile_executable_source(&wrapped_source).expect("wrapped compiles");
+
+        let mut append = seq_rng(&[3, 2], &[]);
+        let appended = mutate_program(&program, &mut append);
+        assert!(
+            count_program_statements(&appended) > original_count,
+            "append mutation should add a statement"
+        );
+        let appended_source = unparse_program(&appended);
+        assert!(
+            appended_source.contains("rotate("),
+            "append kind 2 should add rotate: {appended_source}"
+        );
+        compile_executable_source(&appended_source).expect("appended compiles");
+    }
+
+    #[test]
+    fn mutate_and_crossover_keep_the_parent_when_the_child_would_not_compile() {
+        let mut broken = compile_executable_source("move(1); mine();").expect("compile");
+        broken.functions.insert(
+            "move".to_string(),
+            crate::types::ExecutableFunction {
+                name: "move".to_string(),
+                return_type: crate::types::ValueType::Int,
+                params: Vec::new(),
+                body: Vec::new(),
+            },
+        );
+        let valid = compile_executable_source("rotate(90); dump();").expect("compile");
+
+        let mut rng = seq_rng(&[3, 1], &[]);
+        let mutated = mutate_program(&broken, &mut rng);
+        assert_eq!(
+            unparse_program(&mutated),
+            unparse_program(&broken),
+            "a mutation that does not recompile must keep the original program"
+        );
+
+        let mut cross = seq_rng(&[0, 0], &[]);
+        assert!(
+            crossover_programs(&broken, &valid, &mut cross).is_none(),
+            "crossover must refuse children that do not compile"
+        );
+    }
 }

@@ -187,7 +187,13 @@ impl<R: RngExt> RngLike for RandAdapter<'_, R> {
 mod tests {
     use super::*;
     use crate::test_fixtures::sample_part_with_tier as sample_part;
+    use rand::SeedableRng;
+    use rand::rngs::StdRng;
     use robominer_program::RngLike;
+
+    fn seeded_rng() -> StdRng {
+        StdRng::seed_from_u64(0x5EED)
+    }
 
     fn dual_catalog() -> PartCatalog {
         let parts = (1..=7)
@@ -223,7 +229,7 @@ mod tests {
             );
             assert!(!available.iter().any(|part| part.id >= 9000));
         }
-        let mut rng = rand::rng();
+        let mut rng = seeded_rng();
         let genome = Genome::random(&catalog, &mut rng);
         for &part_id in &genome.part_ids {
             let part = catalog.get(part_id).expect("part in catalog");
@@ -240,7 +246,7 @@ mod tests {
         let right = Genome::with_parts([11, 21, 31, 41, 51, 61, 71], right_program);
         assert_eq!(left.source_code(), "mine();");
 
-        let mut rng = rand::rng();
+        let mut rng = seeded_rng();
         let (c_a, c_b) = left.crossover(&right, &mut rng);
         assert_eq!(c_a.part_ids.len(), 7);
         assert_eq!(c_b.part_ids.len(), 7);
@@ -266,7 +272,7 @@ mod tests {
 
     #[test]
     fn rand_adapter_handles_empty_range() {
-        let mut rng = rand::rng();
+        let mut rng = seeded_rng();
         let mut adapter = RandAdapter(&mut rng);
         assert_eq!(adapter.gen_range(5, 5), 5);
         assert_eq!(adapter.gen_range(3, 1), 3);
