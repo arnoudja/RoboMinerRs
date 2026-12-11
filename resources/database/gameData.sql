@@ -1323,7 +1323,8 @@ insert into MiningAreaOreSupply (miningAreaId, oreId, supply, radius)
                                 (2001,        11,     4,      4),
                                 (2001,        11,     5,      4),
                                 (2001,        11,     5,      4),
-                                (2001,        11,     6,      4);
+                                (2001,        11,     6,      4),
+                                (2001,        11,     7,      5);
 
 insert into OrePrice (id, description) values (20002, 'Mining Area Etaxy-Large price') ON DUPLICATE KEY UPDATE description = VALUES(description);
 insert into OrePriceAmount (orePriceId, oreId, amount)
